@@ -14,19 +14,70 @@ packages. It remembers a baseline per wallet and only reports deposits
 that are genuinely new, which makes it a good fit for cron jobs, shell
 scripts, and small automation.
 
+## Why
+
+If you get paid in crypto, run a treasury wallet, or wait on a bridge
+transfer, the recurring question is simple: did the money arrive yet?
+The usual answers are refreshing an explorer tab, trusting a hosted
+alert service with your addresses, or wiring up an API key and a
+webhook server for what should be a cron job.
+
+`evm-wallet-watch` takes the boring path. It polls a public Blockscout
+instance, remembers what it saw last time, and tells you only about
+genuinely new deposits. No account, no API key, no server, no third
+party packages, and exit codes your scripts can act on.
+
+## Demo
+
+Real output from the CLI, with the explorer responses mocked so the
+session is reproducible offline:
+
+```console
+$ evm-wallet-watch add 0x1111...1111 --label "treasury" \
+    --token USDC:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48:6
+added treasury (0x1111111111111111111111111111111111111111)
+
+$ evm-wallet-watch check
+treasury (0x1111111111111111111111111111111111111111)
+  native balance: 0.125
+  USDC balance: 400
+  first check, baseline recorded
+
+$ evm-wallet-watch check   # after a 50 USDC deposit lands
+treasury (0x1111111111111111111111111111111111111111)
+  native balance: 0.125
+  USDC balance: 450
+  DEPOSIT 50 USDC from 0x2222222222222222222222222222222222222222 tx 0x9f2c1ab4e5d60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1
+$ echo $?
+2
+
+$ evm-wallet-watch check   # nothing new since
+treasury (0x1111111111111111111111111111111111111111)
+  native balance: 0.125
+  USDC balance: 450
+  no new deposits
+$ echo $?
+0
+```
+
+Exit code `2` means a new deposit arrived. That single detail is what
+makes the tool composable: cron, systemd, GitHub Actions, and shell
+scripts can all react without parsing output.
+
 ## Features
 
-- Watch any number of EVM wallets, each with a label.
-- Track the native coin balance plus any ERC-20 tokens you configure.
-- Detect new incoming token transfers by transaction hash.
-- Detect balance increases, which also catches native coin deposits.
-- Text output for humans, JSON output for scripts.
-- Clear exit codes: `0` no deposit, `2` new deposit, `3` API error,
-  `1` usage or config error.
-- `watch` mode for interval polling, `check` mode for cron.
-- Works with any Blockscout instance (Ethereum, Base, Arbitrum, and
-  other EVM chains) through one config value.
-- Standard library only. If Python 3.10 or newer is installed, it runs.
+| Capability | Details |
+| ---------- | ------- |
+| Wallets | Watch any number of EVM wallets, each with a label |
+| Balances | Native coin plus any ERC-20 tokens you configure |
+| Detection | New incoming transfer hashes, plus balance increases that also catch native coin deposits |
+| False alarms | First check records a baseline, outgoing transfers never count, state writes are atomic |
+| Output | Text for humans, `--json` for scripts, amounts as strings so no precision is lost |
+| Exit codes | `0` no deposit, `2` new deposit, `3` API error, `1` usage or config error |
+| Modes | `check` once for cron, `watch` for interval polling |
+| Chains | Any Blockscout instance: Ethereum, Base, Arbitrum, and other EVM chains |
+| Dependencies | None. Python 3.10 or newer standard library only |
+| Safety | Read only. No keys, no signing, cannot move funds |
 
 ## Install
 
@@ -61,8 +112,8 @@ because history should not look like fresh deposits.
 ```bash
 evm-wallet-watch check
 # main wallet (0x1111111111111111111111111111111111111111)
-#   native balance: 0.0517
-#   USDC balance: 158.0002
+#   native balance: 0.125
+#   USDC balance: 400
 #   first check, baseline recorded
 ```
 
@@ -71,14 +122,17 @@ Later checks report only what changed:
 ```bash
 evm-wallet-watch check
 # main wallet (0x1111111111111111111111111111111111111111)
-#   native balance: 0.0517
-#   USDC balance: 208.0002
+#   native balance: 0.125
+#   USDC balance: 450
 #   DEPOSIT 50 USDC from 0x2222222222222222222222222222222222222222 tx 0xabc...
 echo $?
 # 2
 ```
 
 ## Usage
+
+The full guide, including systemd and GitHub Actions recipes, is in
+[docs/USAGE.md](docs/USAGE.md). The short version:
 
 ```text
 evm-wallet-watch [--config PATH] [--state PATH] [--base-url URL] [--json] COMMAND
@@ -103,9 +157,9 @@ evm-wallet-watch --json check
     {
       "address": "0x1111111111111111111111111111111111111111",
       "label": "main wallet",
-      "native_balance": "0.0517",
-      "native_balance_wei": "51700000000000000",
-      "token_balances": { "USDC": "208000200" },
+      "native_balance": "0.125",
+      "native_balance_wei": "125000000000000000",
+      "token_balances": { "USDC": "450000000" },
       "new_deposits": [
         {
           "tx_hash": "0xabc...",
@@ -215,7 +269,8 @@ Python 3.10, 3.11, and 3.12.
 ## Contributing
 
 Issues and pull requests are welcome. Please read
-[CONTRIBUTING.md](CONTRIBUTING.md) first.
+[CONTRIBUTING.md](CONTRIBUTING.md) first. Security reports go through
+[SECURITY.md](SECURITY.md), not public issues.
 
 ## License
 

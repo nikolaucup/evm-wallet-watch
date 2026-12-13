@@ -6,6 +6,14 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- README demo with real CLI output, a Why section, and a feature table.
+- `docs/USAGE.md` full usage guide with cron, systemd, and GitHub
+  Actions recipes.
+- Issue templates, pull request template, Dependabot for GitHub
+  Actions, and a security policy.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
